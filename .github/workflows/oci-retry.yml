@@ -1,0 +1,49 @@
+name: oci-demo-vm-retry
+
+on:
+  schedule:
+    # Every 5 minutes (GitHub's minimum cron interval). Each run loops locally for
+    # ~4.5 minutes, so coverage is essentially continuous.
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      loop_seconds:
+        description: "Seconds to keep retrying in this run"
+        default: "285"
+      interval_seconds:
+        description: "Seconds between retry cycles (each cycle tries 2 OCPU/12 GB then 1 OCPU/6 GB)"
+        default: "30"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: oci-demo-vm-retry
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI SDK
+        run: pip install --quiet oci
+
+      - name: Try to launch demo-vm (Always Free A1.Flex)
+        env:
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+          SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          LOOP_SECONDS: ${{ github.event.inputs.loop_seconds || '285' }}
+          INTERVAL_SECONDS: ${{ github.event.inputs.interval_seconds || '30' }}
+        run: python oci_retry_cloud.py
