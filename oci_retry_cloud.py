@@ -40,7 +40,11 @@ SHAPES = [
     {"shape": "VM.Standard.A1.Flex", "ocpus": 1.0, "memory_in_gbs": 6.0},
 ]
 
-LOOP_SECONDS = int(os.environ.get("LOOP_SECONDS", "285"))
+_loop_seconds = os.environ.get("LOOP_SECONDS")
+if _loop_seconds:
+    LOOP_SECONDS = int(_loop_seconds)
+else:
+    LOOP_SECONDS = int(float(os.environ.get("LOOP_MINUTES", "4.75")) * 60)
 INTERVAL_SECONDS = int(os.environ.get("INTERVAL_SECONDS", "30"))
 
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
@@ -374,9 +378,20 @@ def main():
         report_success(inst, ip, priv, shape_text)
         return 0
 
-    # 2) Network + image (idempotent).
-    subnet_id = ensure_network(network)
-    image_id, image_name = get_image_id(compute)
+    # 2) Network + image (idempotent), with a few retries for transient API issues.
+    subnet_id = None
+    image_id = None
+    image_name = None
+    for k in range(3):
+        try:
+            subnet_id = ensure_network(network)
+            image_id, image_name = get_image_id(compute)
+            break
+        except Exception as e:
+            log("setup error (try %d/3): %s: %s" % (k + 1, type(e).__name__, str(e)[:160]))
+            if k == 2:
+                raise
+            time.sleep(10)
     log("ready: subnet=%s image=%s" % (subnet_id[-12:], image_name))
 
     # 3) Retry loop.
