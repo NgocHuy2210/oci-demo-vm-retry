@@ -50,6 +50,7 @@ jobs:
           OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
           OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LOOP_MINUTES: ${{ github.event.inputs.loop_minutes || '345' }}
           INTERVAL_SECONDS: ${{ github.event.inputs.interval_seconds || '30' }}
         run: python oci_retry_cloud.py
